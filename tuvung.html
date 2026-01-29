@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>Ôn từ vựng Nhật</title>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+  font-family: system-ui, -apple-system, Segoe UI, sans-serif;
+  min-height:100vh;
+  /* Giữ nguyên nền như cũ của bạn */
+  background:url("https://png.pngtree.com/background/20210715/original/pngtree-beautiful-warm-pink-white-cherry-blossom-gradient-background-picture-image_1285028.jpg")
+    no-repeat center center fixed;
+  background-size:cover;
+  overflow:hidden;
+}
+
+/* ===== Sakura Effect (SVG data để luôn hiện) ===== */
+.sakura-container{
+  position:fixed;
+  inset:0;
+  pointer-events:none;
+  z-index:1;
+}
+.petal{
+  position:absolute;
+  top:-10%;
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Cpath fill='%23ffb6c1' d='M413.2 248c-30.2-12.2-65.7-18.7-101.4-18.7-123.6 0-224 100.4-224 224 0 35.7 6.5 71.2 18.7 101.4 12.2-30.2 18.7-65.7 18.7-101.4 0-123.6 100.4-224 224-224 35.7 0 71.2 6.5 101.4 18.7z'/%3E%3C/svg%3E") no-repeat center/contain;
+  opacity:.8;
+  animation:fall linear infinite;
+}
+@keyframes fall{
+  0%{transform:translate(0,0) rotate(0)}
+  100%{transform:translate(150px,110vh) rotate(720deg)}
+}
+
+/* ===== App ===== */
+.app{
+  position:relative;
+  z-index:2;
+  max-width:960px;
+  margin:20px auto;
+  padding:20px;
+  background:rgba(255,255,255,.85);
+  backdrop-filter:blur(10px);
+  border-radius:18px;
+  box-shadow:0 10px 30px rgba(0,0,0,.2);
+  transition: all 0.5s ease;
+}
+
+h2{margin-bottom:15px; color: #d63384; text-align: center;}
+
+/* Khu vực nhập liệu sẽ bị ẩn đi */
+#input-wrapper {
+  transition: all 0.5s ease;
+}
+
+textarea{
+  width:100%;
+  height:120px;
+  padding:12px;
+  border-radius:10px;
+  border:2px solid #ffccd5;
+  margin-bottom:15px;
+  font-size: 14px;
+}
+
+.controls{
+  display:flex;
+  gap:12px;
+  justify-content: center;
+  margin-bottom:15px;
+}
+button{
+  border:none;
+  border-radius:20px;
+  padding:10px 25px;
+  cursor:pointer;
+  font-weight:600;
+  transition: 0.3s;
+}
+button:hover { opacity: 0.8; transform: scale(1.05); }
+
+.load{background:#ff7aa2;color:#fff}
+.mode{background:#6c757d;color:#fff}
+.submit{background:#28a745;color:#fff}
+.reset{background:#dc3545;color:#fff; display: none;} /* Hiện ra khi cần làm lại */
+
+.canvas-wrap{
+  position:relative;
+  border:2px solid #ffccd5;
+  border-radius: 10px;
+  max-height:550px;
+  overflow:auto;
+  background:#fff;
+  display: none; /* Chỉ hiện khi nạp xong từ */
+}
+canvas{display:block}
+#overlay{position:absolute;inset:0;pointer-events:none}
+.input{
+  position:absolute;
+  pointer-events:auto;
+  padding:4px 8px;
+  font-size:14px;
+  border:1px solid #ffb6c1;
+  border-radius:4px;
+  outline: none;
+}
+.input:focus { border-color: #ff4d6d; background: #fff5f7; }
+
+#result{margin-top:15px; font-size: 1.2rem; font-weight:700; text-align: center; color: #c9184a;}
+</style>
+</head>
+
+<body>
+
+<div class="sakura-container" id="sakura"></div>
+
+<div class="app">
+  <h2>🌸 Sakura Chill Vocab</h2>
+
+  <div id="input-wrapper">
+    <textarea id="raw" placeholder="Dán từ vựng vào đây...&#10;Ví dụ:&#10;きっかけ - cơ hội, động lực&#10;じんせい - nhân sinh, cuộc đời"></textarea>
+    <div class="controls">
+      <button class="load" onclick="init()">Tạo bảng học</button>
+    </div>
+  </div>
+
+  <div class="controls" id="action-buttons" style="display:none;">
+    <button class="mode" onclick="toggle()">Đổi cột ẩn</button>
+    <button class="submit" onclick="grade()">Nộp bài & Chấm điểm</button>
+    <button class="reset" id="btn-reset" onclick="location.reload()">Làm danh sách mới</button>
+  </div>
+
+  <div class="canvas-wrap" id="wrap">
+    <canvas id="cv"></canvas>
+    <div id="overlay"></div>
+  </div>
+
+  <div id="result"></div>
+</div>
+
+<script>
+/* Sakura Effect */
+const s=document.getElementById("sakura");
+for(let i=0;i<25;i++){
+  const p=document.createElement("div");
+  p.className="petal";
+  p.style.left=Math.random()*100+"vw";
+  p.style.animationDuration=Math.random()*10+10+"s";
+  p.style.animationDelay=Math.random()*5+"s";
+  const z=15+Math.random()*15;
+  p.style.width=p.style.height=z+"px";
+  s.appendChild(p);
+}
+
+/* App Logic */
+const cv=document.getElementById("cv");
+const ctx=cv.getContext("2d");
+const ov=document.getElementById("overlay");
+const inputWrapper = document.getElementById("input-wrapper");
+const wrap = document.getElementById("wrap");
+const actionButtons = document.getElementById("action-buttons");
+
+let data=[], hide="right";
+const row=45, col=350, mg=20;
+
+function init(){
+  const val = document.getElementById("raw").value.trim();
+  if(!val) return alert("Vui lòng nhập từ vựng!");
+
+  data=val.split("\n").filter(l=>l.trim()).map(l=>{
+    const parts = l.split(/\s*[-:—]\s*/);
+    return { l:parts[0]?.trim(), r:parts[1]?.trim(), u:"", ok:null };
+  });
+
+  // Ẩn khu vực nhập liệu và hiện bảng
+  inputWrapper.style.display = "none";
+  wrap.style.display = "block";
+  actionButtons.style.display = "flex";
+  
+  draw();
+}
+
+function toggle(){
+  hide = hide === "right" ? "left" : "right";
+  draw();
+}
+
+function draw(){
+  cv.width = mg*2 + col*2;
+  cv.height = (data.length + 1) * row;
+  ctx.clearRect(0,0,cv.width,cv.height);
+  ov.innerHTML="";
+
+  // Header
+  ctx.fillStyle = "#ffccd5";
+  ctx.fillRect(mg, 0, col*2, row);
+  ctx.fillStyle = "#c9184a";
+  ctx.font = "bold 16px Arial";
+  ctx.textAlign = "center";
+  ctx.fillText(hide === "right" ? "Từ vựng" : "Nghĩa", mg + col/2, 28);
+  ctx.fillText("Nhập đáp án", mg + col*1.5, 28);
+
+  data.forEach((v,i)=>{
+    const y=(i+1)*row;
+    ctx.strokeStyle="#ffd1dc";
+    ctx.strokeRect(mg,y,col,row);
+    ctx.strokeRect(mg+col,y,col,row);
+
+    ctx.fillStyle="#333";
+    ctx.font="15px Arial";
+    ctx.fillText(hide==="right"?v.l:v.r, mg+col/2, y+28);
+
+    const inp=document.createElement("input");
+    inp.className="input";
+    inp.style.left=mg+col+15+"px";
+    inp.style.top=y+8+"px";
+    inp.style.width=col-30+"px";
+    inp.value=v.u;
+    
+    // Màu sắc sau khi chấm điểm
+    if(v.ok === true) inp.style.background = "#e8f5e9";
+    if(v.ok === false) inp.style.background = "#ffebee";
+
+    inp.oninput=e=>v.u=e.target.value;
+    ov.appendChild(inp);
+  });
+}
+
+function grade(){
+  let s=0;
+  data.forEach(v=>{
+    const target = (hide==="right"?v.r:v.l).toLowerCase();
+    const ansList = target.split(/[/,]/).map(x=>x.trim());
+    v.ok = ansList.includes(v.u.trim().toLowerCase());
+    if(v.ok) s++;
+  });
+  
+  draw();
+  document.getElementById("result").innerHTML = `Kết quả: ${s} / ${data.length} 🌸`;
+  document.getElementById("btn-reset").style.display = "inline-block";
+}
+</script>
+
+</body>
+</html>
